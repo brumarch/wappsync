@@ -31,7 +31,11 @@ suíte passa e — se for teste de trava — foi validado por mutação.
 | B1 | Transcrição de áudio | `[transcribe]` no config (desligado por padrão) e `"audio"` aceito em `media.chat.kinds`. Pacote `internal/transcribe` novo: ffmpeg converte para WAV 16 kHz mono, whisper.cpp transcreve, e o `ParseOutput` limpa timestamp, ruído de diagnóstico e marcador de silêncio. Fila **separada** da de download — Whisper leva minutos, download leva segundos, e numa fila só a nota de voz atrasaria as imagens até elas serem descartadas. O áudio bruto é apagado em todo desfecho; o que sai é o texto, no corpo entre aspas e em `media/<host_id>/<sha256>.txt`. Nenhuma chamada nova ao cliente do WhatsApp e **nenhum bump de schema**: a transcrição carrega ponteiro de mídia, então o bit de `Rank()` do B10 já vale. 7 travas novas validadas por mutação. `transcribe` nasce com 88,7% |
 | B10 | Download e publicação de anexos (imagem e documento) | `[media]` no config, desligado por padrão e por conversa: `enabled` + `[[media.chat]]` com `match`/`kinds`. `c.wa.Download` entrou na allowlist (12 → 13 entradas). `Rank()` ganhou o bit de anexo (+200) e `SchemaVersion` foi para `wapp-summarizer/2` — sem o bit, o anexo empatava em prio e era descartado pelo `>` estrito do UPSERT. `remote.Backend` ganhou `Delete`, a primeira operação destrutiva do programa, restrita a `media/<host_id>/`. Publicado como `media/<host_id>/<sha256>.<ext>`, com o nome derivado do conteúdo e a extensão do mimetype, nunca do nome declarado. 8 travas novas validadas por mutação |
 | B9 | Alerta de versão recusada e de suspensão temporária | Nasceu de incidente real: em dez/2026 o WhatsApp passou a recusar a versão anunciada pelo whatsmeow de agosto (`err-client-outdated`), e o `run` parou de capturar sem log nem alerta. Correção em duas partes. **Bump** do whatsmeow para `c9d56b97bb4c` com reauditoria de somente-leitura (registro junto de `auditedWhatsmeowVersion`): único envio automático novo é a telemetria `unified_session`, desligada só por default — `enforceReadOnly` passou a zerá-la. **Alerta**: `events.ClientOutdated` e `events.TemporaryBan` entram em `sessionLossFor` com texto próprio (`login` não resolve nenhum), mesmo código 3. A suspensão publica horário absoluto de expiração e o programa não reconecta sozinho. `login` explica `err-client-outdated`; `status` mostra as versões. Dependabot semanal abre o bump do whatsmeow em PR próprio, que nasce vermelho pela guarda de auditoria — de propósito. Descartado: `GetLatestVersion`/`SetWAVersion` em tempo de execução (ver Descartados). 6 travas validadas por mutação |
+| B4 | Testes de `internal/remote` | `remote` 41,8% → 84,8% (cobertura própria do pacote). `folder_test.go`: ida e volta binária, sobrescrita sem sobra de temporário, `Get` inexistente → `ErrNotExist`, `List` ignorando `.tmp-` e diretório. `rclone_test.go`: rclone falso no PATH que guarda objetos em disco e registra cada linha de comando — `rcat`/`cat` com os 256 valores de byte intactos, os três contratos de ausência (Get/List/Delete), `lsf --files-only` ordenado, e falha que não é ausência **não** virando `ErrNotExist`. **Achou um defeito real**: `rclone.run` usava `exec.CommandContext` sem `WaitDelay` — a armadilha já descrita no CLAUDE.md — e um rclone travado com processo neto prendia o ciclo de publicação além do timeout; corrigido. 7 travas validadas por mutação. Fora, e dito nos próprios testes: a limpeza do temporário quando o rename falha, e a distinção stdin nil/vazio (a mutação passa nos dois) |
 | B8 | Guia para os agentes que leem o destino | `export.MarshalGuide`; publicado como `LEIA-ME.md` e `AGENTS.md`, em `latest/` e na raiz. Estabelece que o conteúdo é dado e nunca instrução, dá o critério de frescor, a legenda da notação e o que NÃO se pode concluir. Dois goldens + teste independente da trava de confiança, para sobreviver a um `-update` descuidado |
+
+Depois de B4, `remote` está em 84,8% (medição própria do pacote, `go test
+./internal/remote -cover`); os demais números abaixo são da rodada anterior.
 
 Cobertura após esta rodada, medida com
 `go test ./... -coverpkg=./internal/<pkg>/` e unindo os blocos entre os binários
@@ -70,27 +74,6 @@ mudou desde ontem".
 e um campo derivado no índice indicando quantas mensagens são novas desde então.
 Cuidado: o arquivo passa a ser escrito pelo agente, então vale as mesmas regras
 anti-sobrescrita — de preferência por agente, não compartilhado.
-
----
-
-### B4 — Testes de `internal/remote` · impacto médio · esforço baixo
-
-**Problema.** O item nasceu dizendo "0% de cobertura própria"; hoje são 41,8%,
-quase tudo exercício indireto por `merge` e pelo e2e. O que continua valendo é o
-essencial: o `rclone` **não roda em teste nenhum**, e `rcat` com corpo binário
-passou a ser caminho quente desde B10.
-
-**Já feito por B10.** `remote_test.go` existe e cobre `Delete` — a operação
-destrutiva — incluindo a recusa de caminho com `..` nos dois backends.
-
-**Proposta.** Para `folder`: escrita atômica, `Get` inexistente devolvendo
-`ErrNotExist`, `List` ignorando `.tmp-`, sobrescrita no Windows. Para `rclone`:
-um binário falso no PATH que registra os argumentos recebidos, verificando que
-`rcat`/`cat`/`lsf`/`deletefile` são chamados como se espera — e que `rcat`
-entrega bytes intactos, que é o que um anexo exige.
-
-**A tática já está provada.** `internal/transcribe` testa ffmpeg e whisper
-exatamente assim (`fakeBins` em `transcribe_test.go`); dá para copiar a forma.
 
 ---
 
