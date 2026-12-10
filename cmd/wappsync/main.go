@@ -49,8 +49,8 @@ Flags globais:
 // exitSessionLost é o código de saída quando a captura para e só intervenção
 // humana resolve: pareamento caído, versão recusada ou conta suspensa.
 //
-// Distinto de 1 de propósito: reiniciar não resolve — é preciso rodar
-// `wappsync login` na máquina. Um supervisor configurado para reiniciar em
+// Distinto de 1 de propósito: reiniciar não resolve — o alerta diz o que
+// resolve. Um supervisor configurado para reiniciar em
 // qualquer falha (Docker `restart: on-failure`, systemd `Restart=always`)
 // entraria em laço; com um código próprio dá para excluir só este caso
 // (systemd: `RestartPreventExitStatus=3`).

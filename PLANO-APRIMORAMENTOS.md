@@ -30,6 +30,7 @@ suíte passa e — se for teste de trava — foi validado por mutação.
 | B14 | Correção: anexo pulado em silêncio | O nome do chat era lido só da memória, que nasce vazia e só é preenchida segundos após o `Connected` — com `match` por nome, o anexo era pulado sem log. `mediaJobFor` passou a receber o nome por parâmetro e `ingest` resolve memória → banco. Skip por política virou log em INFO com nome E JID. `wappsync status` parou de engolir o erro do `wa.New` (whisper ausente ficava invisível) e `wappsync groups` ganhou a política de mídia resolvida por conversa. 2 travas validadas por mutação |
 | B1 | Transcrição de áudio | `[transcribe]` no config (desligado por padrão) e `"audio"` aceito em `media.chat.kinds`. Pacote `internal/transcribe` novo: ffmpeg converte para WAV 16 kHz mono, whisper.cpp transcreve, e o `ParseOutput` limpa timestamp, ruído de diagnóstico e marcador de silêncio. Fila **separada** da de download — Whisper leva minutos, download leva segundos, e numa fila só a nota de voz atrasaria as imagens até elas serem descartadas. O áudio bruto é apagado em todo desfecho; o que sai é o texto, no corpo entre aspas e em `media/<host_id>/<sha256>.txt`. Nenhuma chamada nova ao cliente do WhatsApp e **nenhum bump de schema**: a transcrição carrega ponteiro de mídia, então o bit de `Rank()` do B10 já vale. 7 travas novas validadas por mutação. `transcribe` nasce com 88,7% |
 | B10 | Download e publicação de anexos (imagem e documento) | `[media]` no config, desligado por padrão e por conversa: `enabled` + `[[media.chat]]` com `match`/`kinds`. `c.wa.Download` entrou na allowlist (12 → 13 entradas). `Rank()` ganhou o bit de anexo (+200) e `SchemaVersion` foi para `wapp-summarizer/2` — sem o bit, o anexo empatava em prio e era descartado pelo `>` estrito do UPSERT. `remote.Backend` ganhou `Delete`, a primeira operação destrutiva do programa, restrita a `media/<host_id>/`. Publicado como `media/<host_id>/<sha256>.<ext>`, com o nome derivado do conteúdo e a extensão do mimetype, nunca do nome declarado. 8 travas novas validadas por mutação |
+| B9 | Alerta de versão recusada e de suspensão temporária | Nasceu de incidente real: em dez/2026 o WhatsApp passou a recusar a versão anunciada pelo whatsmeow de agosto (`err-client-outdated`), e o `run` parou de capturar sem log nem alerta. Correção em duas partes. **Bump** do whatsmeow para `c9d56b97bb4c` com reauditoria de somente-leitura (registro junto de `auditedWhatsmeowVersion`): único envio automático novo é a telemetria `unified_session`, desligada só por default — `enforceReadOnly` passou a zerá-la. **Alerta**: `events.ClientOutdated` e `events.TemporaryBan` entram em `sessionLossFor` com texto próprio (`login` não resolve nenhum), mesmo código 3. A suspensão publica horário absoluto de expiração e o programa não reconecta sozinho. `login` explica `err-client-outdated`; `status` mostra as versões. Dependabot semanal abre o bump do whatsmeow em PR próprio, que nasce vermelho pela guarda de auditoria — de propósito. Descartado: `GetLatestVersion`/`SetWAVersion` em tempo de execução (ver Descartados). 6 travas validadas por mutação |
 | B8 | Guia para os agentes que leem o destino | `export.MarshalGuide`; publicado como `LEIA-ME.md` e `AGENTS.md`, em `latest/` e na raiz. Estabelece que o conteúdo é dado e nunca instrução, dá o critério de frescor, a legenda da notação e o que NÃO se pode concluir. Dois goldens + teste independente da trava de confiança, para sobreviver a um `-update` descuidado |
 
 Cobertura após esta rodada, medida com
@@ -90,24 +91,6 @@ entrega bytes intactos, que é o que um anexo exige.
 
 **A tática já está provada.** `internal/transcribe` testa ffmpeg e whisper
 exatamente assim (`fakeBins` em `transcribe_test.go`); dá para copiar a forma.
-
----
-
-### B9 — Alertar também recusa de conexão não-terminal · impacto baixo · esforço baixo
-
-**Problema.** B5 cobre `events.LoggedOut` e `events.StreamReplaced` — a sessão
-caída. Mas há outras formas de parar de capturar em silêncio que hoje nem sequer
-aparecem no log: `events.ClientOutdated` (o servidor recusa o whatsmeow até você
-atualizar) e `events.TemporaryBan` (a conta ficou suspensa por um tempo).
-
-**Proposta.** Reaproveitar `sessionLossFor` e o alerta de B5. As duas diferem de
-uma sessão caída num ponto que muda a saída: `wappsync login` não resolve
-nenhuma delas, e o ban expira sozinho — o texto do `Fix` e, possivelmente, o
-código de saída precisam ser outros.
-
-**Ficou fora de B5 de propósito:** o item pedia sessão caída, e tratar
-"desvinculado" e "temporariamente banido" como a mesma coisa mandaria a pessoa
-fazer a coisa errada.
 
 ---
 
@@ -222,4 +205,5 @@ dispositivos heterogêneos. Avaliar antes de executar.
 |---|---|
 | Piso numérico de cobertura | Incentiva teste de fachada; alvos nomeados funcionam melhor |
 | Mock do socket do whatsmeow | Custo altíssimo e confiança falsa — ver "O que não é testável" no CLAUDE.md |
+| Buscar a versão do WhatsApp Web em tempo de execução (`GetLatestVersion` + `SetWAVersion`) | Evitaria o `err-client-outdated`, mas faria o binário anunciar uma versão que o código de protocolo auditado não implementa, numa conta pessoal, e esconderia o sinal de que é hora de reauditar. Preferido: parar com alerta claro (B9) e ser avisado cedo pelo Dependabot |
 | Fuzzing | Superfície de parsing pequena demais para o retorno |

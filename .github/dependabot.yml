@@ -1,0 +1,24 @@
+# Aviso antecipado de versão nova, não atualização automática.
+#
+# O PR do whatsmeow nasce VERMELHO de propósito: TestWhatsmeowVersionWasAudited
+# falha até alguém reauditar a garantia de somente-leitura e atualizar
+# auditedWhatsmeowVersion. Nunca mescle esse PR automaticamente — ele existe
+# para a auditoria acontecer antes de o WhatsApp recusar a versão em uso
+# (err-client-outdated), e não depois.
+version: 2
+updates:
+  - package-ecosystem: gomod
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      # Tudo que não é o whatsmeow vai num PR só; o whatsmeow fica fora do
+      # grupo e ganha PR próprio, porque é o único que exige auditoria.
+      demais-dependencias:
+        patterns: ["*"]
+        exclude-patterns: ["go.mau.fi/whatsmeow"]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
