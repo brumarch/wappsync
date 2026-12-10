@@ -83,6 +83,16 @@ há mensagem em cache), mas `enforceReadOnly` recusa explicitamente — `PreRetr
 sempre retorna `false` e `GetMessageForRetry` sempre retorna `nil`. Depender de
 um default do whatsmeow seria frágil.
 
+Pelo mesmo motivo `enforceReadOnly` zera `UnifiedSessionInterval`: desde
+dezembro de 2026 o whatsmeow sabe enviar um nó de telemetria (`unified_session`)
+depois de conectar. Vem desligado, mas só por default.
+
+**Auditoria a cada versão do whatsmeow.** Os testes acima travam o nosso lado,
+não o comportamento interno da biblioteca. `TestWhatsmeowVersionWasAudited`
+falha em todo bump até alguém reler o que o whatsmeow envia sozinho e registrar
+a versão auditada — é por isso que o PR semanal do Dependabot para o whatsmeow
+nasce vermelho, e é para ser assim.
+
 Os testes foram validados por mutação: injetando `SendMessage`, `MarkRead` e
 `SendChatPresence` no código, ambos falham e apontam arquivo e linha.
 
@@ -453,9 +463,40 @@ remote = "gdrive:wapp"        # ou "s3-privado:meu-bucket/wapp"
 Agendador de Tarefas no Windows, LaunchAgent no macOS, unit de usuário do
 systemd no Linux e no WSL — os arquivos prontos para copiar estão em
 [docs/INSTALACAO.md](docs/INSTALACAO.md), cada um na seção do seu sistema. O
-único detalhe que importa em todos: quando o WhatsApp desvincula a máquina o
-`run` sai com **código 3**, e o supervisor não deve reiniciar nesse caso
-(`RestartPreventExitStatus=3` no systemd).
+único detalhe que importa em todos: quando a captura para por algo que só você
+resolve — o WhatsApp desvinculou a máquina, recusou a versão do programa ou
+suspendeu a conta — o `run` sai com **código 3**, e o supervisor não deve
+reiniciar nesse caso (`RestartPreventExitStatus=3` no systemd).
+
+### O WhatsApp recusou a versão
+
+**Sintoma.** O `run` sai com código 3 e publica `alertas/<host_id>.md` dizendo
+que a versão foi recusada; o `login` falha com a mesma explicação (em binários
+antigos, com um seco `err-client-outdated`).
+
+**Causa.** O whatsmeow anuncia ao servidor uma versão do WhatsApp Web que vem
+fixada no código dele. De tempos em tempos o WhatsApp deixa de aceitar as
+antigas. Não é ban, e o pareamento continua válido: **não rode `login`**.
+
+**Conserto, em cada máquina:**
+
+```bash
+git pull
+go build -o wappsync ./cmd/wappsync    # wappsync.exe no Windows
+./wappsync status                      # a linha "Versão" mostra o que o binário anuncia
+```
+
+e reinicie o serviço. O alerta se apaga sozinho no primeiro ciclo publicado.
+
+Se o `main` ainda não tiver um whatsmeow novo o bastante, o bump é um
+`go get go.mau.fi/whatsmeow@latest && go mod tidy` — e **não termina aí**:
+`TestWhatsmeowVersionWasAudited` falha até a reauditoria de somente-leitura
+descrita na mensagem do próprio teste. O Dependabot abre esse PR toda semana
+justamente para o bump não esperar o servidor recusar a versão.
+
+O programa não busca a versão mais nova sozinho em tempo de execução, de
+propósito: anunciaria uma versão que o código de protocolo auditado não
+implementa, e esconderia o sinal de que é hora de reauditar.
 
 ---
 
@@ -634,9 +675,9 @@ Coisas que fazem sentido, em ordem aproximada de retorno:
    os seus agentes rodam na mesma máquina, você não precisa de nuvem nenhuma — e
    a superfície de exposição cai a zero.
 
-7. **Alerta de sessão caída.** Se o WhatsApp derrubar o pareamento, o `run`
-   registra no log e para de capturar silenciosamente. Um webhook ou notificação
-   quando `events.LoggedOut` chega evitaria descobrir dias depois.
+7. **Notificação ativa.** Quando a captura para, o `run` publica
+   `alertas/<host_id>.md` e sai com código 3 — mas alguém precisa olhar a pasta.
+   Um webhook ou notificação no mesmo momento evitaria descobrir dias depois.
 
 ---
 

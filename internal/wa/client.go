@@ -143,6 +143,11 @@ func enforceReadOnly(cli *whatsmeow.Client) {
 
 	// Não pedir ao celular o reenvio de mensagens que falharam ao decriptar.
 	cli.AutomaticMessageRerequestFromPhone = false
+
+	// Não enviar o nó de telemetria `unified_session` depois de conectar. Não é
+	// mensagem nem presença, mas é envio que ninguém pediu, e só o default (zero)
+	// o mantinha desligado. O caminho surgiu no whatsmeow de dez/2026.
+	cli.UnifiedSessionInterval = 0
 }
 
 func (c *Client) Close() {
@@ -218,7 +223,7 @@ func (c *Client) Login(ctx context.Context, phone string) error {
 			case "timeout":
 				return fmt.Errorf("tempo esgotado sem parear")
 			default:
-				return fmt.Errorf("pareamento falhou: %s", evt.Event)
+				return pairingFailure(evt.Event)
 			}
 		}
 	}
@@ -277,9 +282,9 @@ func (c *Client) RefreshNames(ctx context.Context) error {
 func (c *Client) handleEvent(rawEvt any) {
 	ctx := context.Background()
 
-	// Perda de pareamento vem antes de tudo: a partir daqui nada mais é
+	// Interrupção da captura vem antes de tudo: a partir daqui nada mais é
 	// capturado, e o `run` precisa saber disso para alertar e sair.
-	if loss, ok := sessionLossFor(rawEvt); ok {
+	if loss, ok := sessionLossFor(rawEvt, time.Now()); ok {
 		c.log.Errorf("captura interrompida: %s — %s", loss.Reason, loss.Fix)
 		c.signalLoss(loss)
 		return

@@ -10,9 +10,9 @@ import (
 	"github.com/brumarch/wappsync/internal/config"
 )
 
-// Este arquivo cobre apenas Delete, que é a operação destrutiva introduzida
-// junto com os anexos. A cobertura completa de `remote` (escrita atômica, List,
-// e o rclone com um binário falso no PATH) é o item B4 do plano.
+// Este arquivo cobre Delete, a operação destrutiva introduzida junto com os
+// anexos. O resto do contrato do backend `folder` está em folder_test.go, e o
+// `rclone` — com um binário falso no PATH — em rclone_test.go.
 
 func folderBackend(t *testing.T) (Backend, string) {
 	t.Helper()

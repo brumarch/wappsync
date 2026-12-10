@@ -46,10 +46,11 @@ Flags globais:
   -v                  Log detalhado do whatsmeow
 `
 
-// exitSessionLost é o código de saída quando o pareamento com o WhatsApp cai.
+// exitSessionLost é o código de saída quando a captura para e só intervenção
+// humana resolve: pareamento caído, versão recusada ou conta suspensa.
 //
-// Distinto de 1 de propósito: reiniciar não resolve — é preciso rodar
-// `wappsync login` na máquina. Um supervisor configurado para reiniciar em
+// Distinto de 1 de propósito: reiniciar não resolve — o alerta diz o que
+// resolve. Um supervisor configurado para reiniciar em
 // qualquer falha (Docker `restart: on-failure`, systemd `Restart=always`)
 // entraria em laço; com um código próprio dá para excluir só este caso
 // (systemd: `RestartPreventExitStatus=3`).
@@ -449,6 +450,10 @@ func cmdStatus(ctx context.Context, cfg *config.Config, verbose bool) error {
 			st.OldestTS.Format("2006-01-02 15:04"), st.NewestTS.Format("2006-01-02 15:04"))
 	}
 	fmt.Printf("Na janela:   %d mensagens\n\n", st.InWindow)
+
+	// Com várias máquinas, é isto que diz qual ainda roda um binário que o
+	// WhatsApp vai recusar (ou já recusou) por versão.
+	fmt.Printf("Versão:      %s\n", wa.Versions())
 
 	client, err := wa.New(ctx, cfg, db, verbose)
 	if err != nil {

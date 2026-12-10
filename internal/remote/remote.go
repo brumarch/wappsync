@@ -180,6 +180,10 @@ func (r *rclone) run(ctx context.Context, stdin []byte, args ...string) ([]byte,
 	defer cancel()
 
 	cmd := exec.CommandContext(ctx, r.bin, args...)
+	// Sem isto o timeout é decorativo: o contexto mata o rclone, mas um
+	// processo neto que herdou o stdout segura o Wait até ELE sair, e o ciclo
+	// de publicação fica preso junto.
+	cmd.WaitDelay = 2 * time.Second
 	if stdin != nil {
 		cmd.Stdin = bytes.NewReader(stdin)
 	}

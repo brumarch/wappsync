@@ -111,8 +111,9 @@ conectado ou não" (pede a sua senha, para a tarefa rodar sem sessão).
 O Agendador não reinicia o processo sozinho se ele cair; se quiser isso, abra a
 tarefa em `taskschd.msc` → Configurações → "Se a tarefa falhar, reiniciar a
 cada…". Não marque "reiniciar" indiscriminadamente: quando o WhatsApp
-desvincula a máquina o `run` sai com código 3 de propósito, e reiniciar não
-resolve — só `wappsync login` resolve.
+desvincula a máquina, recusa a versão do programa ou suspende a conta, o `run`
+sai com código 3 de propósito, e reiniciar não resolve — o alerta em
+`alertas/<host_id>.md` diz o que resolve.
 
 ---
 
@@ -437,7 +438,7 @@ pelo serviço da sua seção.
 **5. Conferir.**
 
 ```bash
-wappsync status      # sessão, banco local, o que está publicado
+wappsync status      # versão, sessão, banco local, o que está publicado
 wappsync groups      # cada grupo com a política de anexo JÁ RESOLVIDA
 ```
 
@@ -470,7 +471,18 @@ Unicode. Use `wappsync login -phone +55...` e digite o código no celular.
 **`run` saiu com código 3 e apareceu `alertas/<host_id>.md` na nuvem** — o
 WhatsApp desvinculou esta máquina (isso acontece sozinho depois de ~14 dias
 sem o celular ficar online, ou se você removeu o aparelho). Rode
-`wappsync login` de novo. Não adianta reiniciar o serviço.
+`wappsync login` de novo. Não adianta reiniciar o serviço. **Leia o motivo no
+alerta antes**: o código 3 também cobre os dois casos abaixo, em que `login`
+não resolve.
+
+**O alerta (ou o `login`) diz que o WhatsApp recusou a versão, ou aparece
+`err-client-outdated`** — o binário está velho; o pareamento continua válido.
+`git pull`, recompile e reinicie o serviço, sem `login`. Detalhes em "O WhatsApp
+recusou a versão" no README.
+
+**O alerta diz que a conta foi suspensa temporariamente** — espere o horário de
+expiração que ele informa e só então rode `wappsync run` de novo. O programa não
+volta sozinho, de propósito: insistir contra uma suspensão pode agravá-la.
 
 **Configurei anexo e nada é baixado** — a decisão de baixar acontece quando a
 mensagem **chega**; o que já estava no banco não ganha anexo retroativamente.
