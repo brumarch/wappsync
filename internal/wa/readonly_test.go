@@ -10,6 +10,7 @@ import (
 	"sort"
 	"strings"
 	"testing"
+	"time"
 
 	"go.mau.fi/whatsmeow"
 	"go.mau.fi/whatsmeow/types"
@@ -248,7 +249,19 @@ func TestNewCallsEnforceReadOnly(t *testing.T) {
 // Os testes acima travam o NOSSO lado permanentemente, mas não o comportamento
 // interno da biblioteca — uma versão nova pode introduzir envio automático.
 // Por isso um bump só passa depois de reauditar enforceReadOnly.
-const auditedWhatsmeowVersion = "v0.0.0-20260828224850-0fadda796019"
+//
+// Histórico:
+//   - 2026-08-28 (0fadda796019): auditoria inicial.
+//   - 2026-12-09 (c9d56b97bb4c): bump forçado por err-client-outdated. Lidos os
+//     diffs de retry.go, receipt.go, presence.go, message.go, pair.go,
+//     connectionevents.go e client.go. O reenvio ganhou um ramo de cifragem
+//     (encryptWASAMessage) que fica DEPOIS de getMessageForRetry e de
+//     PreRetryCallback, os dois já fechados; immediateRequestMessageFromPhone
+//     passou a checar AutomaticMessageRerequestFromPhone; SendPresence segue
+//     sem chamada interna. Único envio automático novo: `unified_session` após
+//     conectar, condicionado a UnifiedSessionInterval > 0 — zerado
+//     explicitamente em enforceReadOnly.
+const auditedWhatsmeowVersion = "v0.0.0-20261209130540-c9d56b97bb4c"
 
 var whatsmeowRequire = regexp.MustCompile(`(?m)^\s*go\.mau\.fi/whatsmeow\s+(\S+)`)
 
@@ -278,9 +291,18 @@ Depois ajuste enforceReadOnly se necessário e atualize a constante.`,
 // A postura somente-leitura tem que valer em comportamento, não só em intenção:
 // o cliente precisa recusar qualquer pedido de reenvio.
 func TestEnforceReadOnlyRefusesResends(t *testing.T) {
-	cli := &whatsmeow.Client{}
+	// Parte dos valores LIGADOS: partindo do zero, os campos que
+	// enforceReadOnly só zera passariam mesmo se a linha sumisse.
+	cli := &whatsmeow.Client{
+		UseRetryMessageStore:               true,
+		AutomaticMessageRerequestFromPhone: true,
+		UnifiedSessionInterval:             time.Hour,
+	}
 	enforceReadOnly(cli)
 
+	if cli.UnifiedSessionInterval != 0 {
+		t.Error("UnifiedSessionInterval ligado: enviaria telemetria unified_session ao conectar")
+	}
 	if cli.UseRetryMessageStore {
 		t.Error("UseRetryMessageStore ligado: mensagens ficariam disponíveis para reenvio")
 	}

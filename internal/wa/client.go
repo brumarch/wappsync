@@ -143,6 +143,11 @@ func enforceReadOnly(cli *whatsmeow.Client) {
 
 	// Não pedir ao celular o reenvio de mensagens que falharam ao decriptar.
 	cli.AutomaticMessageRerequestFromPhone = false
+
+	// Não enviar o nó de telemetria `unified_session` depois de conectar. Não é
+	// mensagem nem presença, mas é envio que ninguém pediu, e só o default (zero)
+	// o mantinha desligado. O caminho surgiu no whatsmeow de dez/2026.
+	cli.UnifiedSessionInterval = 0
 }
 
 func (c *Client) Close() {
