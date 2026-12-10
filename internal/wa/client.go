@@ -223,7 +223,7 @@ func (c *Client) Login(ctx context.Context, phone string) error {
 			case "timeout":
 				return fmt.Errorf("tempo esgotado sem parear")
 			default:
-				return fmt.Errorf("pareamento falhou: %s", evt.Event)
+				return pairingFailure(evt.Event)
 			}
 		}
 	}
@@ -282,9 +282,9 @@ func (c *Client) RefreshNames(ctx context.Context) error {
 func (c *Client) handleEvent(rawEvt any) {
 	ctx := context.Background()
 
-	// Perda de pareamento vem antes de tudo: a partir daqui nada mais é
+	// Interrupção da captura vem antes de tudo: a partir daqui nada mais é
 	// capturado, e o `run` precisa saber disso para alertar e sair.
-	if loss, ok := sessionLossFor(rawEvt); ok {
+	if loss, ok := sessionLossFor(rawEvt, time.Now()); ok {
 		c.log.Errorf("captura interrompida: %s — %s", loss.Reason, loss.Fix)
 		c.signalLoss(loss)
 		return
